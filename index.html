@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>부평구 침수위험 알림 데모</title>
-<meta name="claude:search" content="도시 침수위험지도와 긴급알림 연구 결과를 웹으로 옮긴 데모입니다. 대상지 확대 토지이용 개략도, 부평구 북부 DEM 표고 지도와 동서 지형 단면도 함께 있습니다. 재현기간(5~200년)을 고르면 확률강우량, SWMM으로 모의한 절점별 월류량과 침수시간, 주민 알림 문구가 바뀌고 부평구 지도 위 대상지 표시 색이 달라집니다. 재난 경보 대시보드나 GIS 웹지도 프로토타입과 비슷한 형태입니다.">
+<meta name="claude:search" content="도시 침수위험지도와 긴급알림 연구 결과를 웹으로 옮긴 데모입니다. 대상지 확대 토지이용 개략도, 부평구 북부 DEM 표고 지도와 동서 지형 단면, 강우량을 바꾸면 부평구 22개 동의 위험 단계가 바뀌는 예시 지도도 함께 있습니다. 재현기간(5~200년)을 고르면 확률강우량, SWMM으로 모의한 절점별 월류량과 침수시간, 주민 알림 문구가 바뀌고 부평구 지도 위 대상지 표시 색이 달라집니다. 재난 경보 대시보드나 GIS 웹지도 프로토타입과 비슷한 형태입니다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -72,7 +72,22 @@ ol{margin:0;padding-left:1.2em;font-size:15px}
 .ax{font-size:12px;fill:var(--mute)}
 .rank{list-style:none;margin:0;padding:0;font-size:15px}.rank li{display:grid;grid-template-columns:5.5em minmax(0,1fr) 4.5em;gap:8px;align-items:center;margin:5px 0}
 .rank i{display:block;height:10px;border-radius:5px;background:var(--blue)}.rank span:last-child{text-align:right;font-variant-numeric:tabular-nums}
-@media(max-width:900px){main,.terrain{grid-template-columns:minmax(0,1fr)}.study{grid-template-columns:minmax(0,1fr)}}
+.sim{max-width:1280px;margin:0 auto;padding:0 max(4vw,16px) 24px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px}
+.sim h2{font-size:20px}.sim .sub{color:var(--mute);font-size:14px;margin:-4px 0 10px}
+.simcol{display:flex;flex-direction:column;gap:16px}
+.gd{stroke:var(--panel);stroke-width:2.5;cursor:pointer;transition:fill .6s}.gd:hover{opacity:.85}.gd.sel{stroke:var(--ink);stroke-width:5}
+.gd:focus-visible{outline:none;stroke:var(--blue);stroke-width:6}
+.gl{font-size:22px;font-weight:600;fill:#13212c;pointer-events:none;text-anchor:middle;paint-order:stroke;stroke:rgba(255,255,255,.75);stroke-width:5px}
+.glg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:14px;color:var(--mute);margin:8px 2px 0}
+.glg i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:5px}
+input[type=range]{width:100%;height:44px;accent-color:var(--blue)}
+.gsum{display:flex;gap:12px;flex-wrap:wrap;margin-top:10px;font-size:14px;color:var(--mute)}.gsum b{color:var(--ink);font-size:16px}
+#galerts{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;max-height:300px;overflow:auto}
+#galerts li{background:var(--bg);border-radius:10px;padding:9px 12px;border-left:5px solid var(--c);font-size:15px}
+#galerts small{display:block;color:var(--mute);font-size:13px}
+@media(max-width:520px){.gl{font-size:30px}}
+@media(prefers-reduced-motion:reduce){.gd{transition:none}}
+@media(max-width:900px){main,.terrain,.sim{grid-template-columns:minmax(0,1fr)}.study{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.t{font-size:28px}.tb{font-size:32px}.under{grid-template-columns:100px minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){#flood,.bar i{transition:none}}
 </style>
@@ -120,6 +135,20 @@ ol{margin:0;padding-left:1.2em;font-size:15px}
 <div class="card"><h2>평균 표고가 낮은 동</h2><p class="sub">DEM이 동 면적의 70% 이상을 덮는 동만 비교</p><ul class="rank" id="rank"></ul></div>
 </div>
 </section>
+<section class="sim" aria-label="부평구 전체 강우 시뮬레이션">
+<div class="card"><h2>부평구 전체로 넓혀보기 (강우량 시뮬레이션)</h2>
+<p class="sub">연구 대상지 방식을 부평구 22개 동으로 넓힌다면 어떻게 보일지 보여주는 예시입니다. 동별 취약지수는 <b>예시값</b>이며, 동을 누르면 상세 정보가 나옵니다.</p>
+<svg id="gmap" role="img" aria-label="부평구 행정동별 침수위험 단계 지도"></svg>
+<div class="glg" id="glg"></div></div>
+<div class="simcol">
+<div class="card"><h2>시간당 강우량</h2>
+<div class="big" style="margin-top:0"><b id="grv">0</b><span>mm/h</span></div>
+<input type="range" id="grain" min="0" max="120" step="1" value="30" aria-label="시간당 강우량">
+<div class="btns" id="gpre"></div><div class="gsum" id="gsum"></div></div>
+<div class="card"><h2>발송 알림 <span id="gcnt" style="color:var(--mute);font-weight:400"></span></h2><ul id="galerts"></ul></div>
+<div class="card"><h2 id="gname">동을 선택하세요</h2><dl id="ginfo"><dt>안내</dt><dd>지도에서 행정동을 누르면 취약지수, 표고, 좌표가 나타납니다.</dd></dl></div>
+</div>
+</section>
 <section class="study" aria-label="연구 요약">
 <div class="card"><h3>분석 흐름</h3><ol><li>강우자료 1961–2018년(58년) 지속기간별 연최대치 정리</li><li>FARD로 확률강우량 산정 (Gumbel 분포, 확률가중모멘트법)</li><li>EPA SWMM으로 대상지 관망·소유역 구축 후 재현기간별 월류 모의</li><li>QGIS에서 월류량 TIN 보간 + DEM 합성 → 침수위험지도</li><li>앱 인벤터로 알림·길찾기·AI 채팅 앱 「침수지킴e」 제작</li></ol></div>
 <div class="card"><h3>대상지 토지이용</h3><div class="stack" id="lu"></div><div class="keys" id="luk"></div><p style="margin-top:10px">불투수 면적이 대부분이고 녹지·저류시설이 없음. 서고동저 지형으로 빗물이 북동쪽 배수구(4@5.5×3.3 m RC암거)를 거쳐 굴포천으로 나감.</p></div>
@@ -132,6 +161,7 @@ ol{margin:0;padding-left:1.2em;font-size:15px}
 <p>경보 단계(총 월류량 0 = 안전, 2만 m³ 미만 주의, 5만 m³ 미만 경계, 그 이상 심각)는 이 데모를 위해 정한 기준이며 연구에서 정한 값이 아닙니다.</p>
 <p>대상지 위치는 논문의 "위도 37.054°, 경도 126.719°"에서 위도를 37.504°의 오기로 보고 찍은 대략적 위치입니다. 좌표는 GRS80 타원체 TM 중부원점(EPSG:5186, 원점 38°N 127°E, 가산값 X 600,000 m · Y 200,000 m)으로 함께 변환해 보여줍니다. 행정동 경계는 공개 데이터(vuski/admdongkor, 2026년 10월판)입니다.</p>
 <p>표고는 연구 때 쓴 국토지리정보원 공개 DEM 도엽 37607(UTM-K, EPSG:5179, 90 m 격자)을 화면 좌표로 다시 샘플링(양선형 보간)해 그렸습니다. 동별 평균은 동 경계 안 격자값의 평균이며, 90 m 격자라 대상지 안 건물·골목 단위 높낮이는 담지 못합니다.</p>
+<p>‘부평구 전체로 넓혀보기’의 동별 취약지수(0~1)와 경보 기준(위험점수 = 강우량 × 취약지수 × 1.4; 30 관심, 50 주의, 70 경계, 95 심각)은 설명용 예시값이며 연구 결과가 아닙니다. 상세 정보의 평균 표고만 DEM에서 계산한 실제 값입니다.</p>
 </details>
 </div>
 <script>
@@ -251,6 +281,45 @@ const draw=()=>{const W=ps.clientWidth,H=ps.clientHeight,L=34,R=10,T=14,B=26;if(
 const ro=new ResizeObserver(draw);ro.observe(ps);draw();
 const w=P.filter(p=>p[0]>=-270&&p[0]<=0),e=P.filter(p=>p[0]>0&&p[0]<=270),avg=a=>(a.reduce((s,p)=>s+p[1],0)/a.length).toFixed(1);
 $('profTxt').textContent=`대상지 서쪽 절반 평균 ${avg(w)} m, 동쪽 절반 평균 ${avg(e)} m. 논문의 "서고동저 지형"이 DEM에서도 확인됩니다.`;
+}
+/* 부평구 전체 강우 시뮬레이션 (예시) */
+{
+const V={'부평1동':.85,'부평2동':.6,'부평3동':.55,'부평4동':.65,'부평5동':.6,'부평6동':.5,'산곡1동':.35,'산곡2동':.4,'산곡3동':.35,'산곡4동':.45,'청천1동':.35,'청천2동':.55,'갈산1동':.7,'갈산2동':.75,'삼산1동':.9,'삼산2동':.8,'부개1동':.7,'부개2동':.65,'부개3동':.75,'일신동':.5,'십정1동':.45,'십정2동':.4};
+const GL=[['정상','light-dark(#e2e9ee,#2b333a)',''],['관심','#bfe0f2','기상 정보를 확인해 주세요.'],['주의','#f6d34a','배수구 주변 물고임에 주의하고 저지대 주차 차량을 옮겨 주세요.'],['경계','#f08a2c','지하주차장·반지하 출입을 자제하고 물막이판을 설치해 주세요.'],['심각','#d63a2f','즉시 높은 곳으로 대피하고 지하차도 통행을 금지합니다.']];
+const SD=Object.fromEntries(DEM.stats.map(s=>[s.n,s]));
+const gm=$('gmap');gm.setAttribute('viewBox',`0 0 ${GW+40} ${GH+40}`);
+const path=d=>d.r.map(r=>'M'+r.map(p=>pr(p).join(',')).join('L')+'Z').join('');
+gm.innerHTML=DATA.map((d,i)=>`<path class="gd" tabindex="0" data-i="${i}" d="${path(d)}"><title>${d.n}</title></path>`).join('')
+ +DATA.map(d=>{const[x,y]=pr(d.c);return`<text class="gl" x="${x}" y="${y+7}">${d.n.replace('동','')}</text>`}).join('')
+ +`<circle cx="${gx}" cy="${gy}" r="10" fill="#13212c" stroke="#fff" stroke-width="4" pointer-events="none"/>`;
+const gp=[...gm.querySelectorAll('.gd')];
+$('glg').innerHTML=GL.map(l=>`<span><i style="background:${l[1]}"></i>${l[0]}</span>`).join('')+'<span>● 연구 대상지</span>';
+const sc=(d,rn)=>rn*V[d.n]*1.4,lvl=s=>s>=95?4:s>=70?3:s>=50?2:s>=30?1:0;
+let rn=30,sel=DATA.findIndex(d=>d.n==='삼산1동'),tm2=null;
+const PR=[['약한 비',10],['강한 비',30],['집중호우',60],['극한호우',100]];
+$('gpre').innerHTML=PR.map(p=>`<button data-v="${p[1]}">${p[0]} ${p[1]}</button>`).join('')+'<button id="gplay">▶ 호우 재생</button>';
+const stop=()=>{if(tm2){clearInterval(tm2);tm2=null}};
+function info(){gp.forEach((p,i)=>p.classList.toggle('sel',i===sel));if(sel<0)return;
+ const d=DATA[sel],s=sc(d,rn),l=lvl(s),st=SD[d.n],[E,N]=tm(d.c[0],d.c[1]);
+ $('gname').textContent=d.n;
+ $('ginfo').innerHTML=`<dt>현재 단계</dt><dd><b>${GL[l][0]}</b> (위험점수 ${s.toFixed(0)})</dd><dt>취약지수</dt><dd>${V[d.n].toFixed(2)} (예시값)</dd>
+ <dt>평균 표고</dt><dd>${st&&st.cov>=.7?st.mean.toFixed(1)+' m (DEM 실측값)':st&&st.mean!=null?st.mean.toFixed(1)+' m (DEM이 동의 일부만 덮음)':'DEM 범위 밖'}</dd>
+ <dt>대표점 WGS84</dt><dd>${d.c[1].toFixed(5)}°N, ${d.c[0].toFixed(5)}°E</dd><dt>EPSG:5186</dt><dd>X ${f0(Math.round(N))} m · Y ${f0(Math.round(E))} m</dd>`}
+function grender(){
+ $('grv').textContent=rn;$('grain').value=rn;
+ const cnt=[0,0,0,0,0],list=[];
+ DATA.forEach((d,i)=>{const s=sc(d,rn),l=lvl(s);cnt[l]++;gp[i].style.fill=GL[l][1];if(l>=2)list.push([s,l,d])});
+ $('gsum').innerHTML=GL.map((l,i)=>`<span>${l[0]} <b>${cnt[i]}</b></span>`).join('');
+ list.sort((a,b)=>b[0]-a[0]);$('gcnt').textContent=list.length?`${list.length}개 동`:'';
+ $('galerts').innerHTML=list.length?list.map(([s,l,d])=>`<li style="--c:${GL[l][1]}"><b>[부평구 침수 ${GL[l][0]}] ${d.n}</b> ${GL[l][2]}<small>${now()} 발송 예시 · 위험점수 ${s.toFixed(0)}</small></li>`).join(''):'<li style="border:0;color:var(--mute)">\'주의\' 이상인 동이 없어 발송할 알림이 없습니다.</li>';
+ document.querySelectorAll('#gpre button[data-v]').forEach(b=>b.classList.toggle('on',+b.dataset.v===rn));info()}
+$('gpre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='gplay'){stop();if(matchMedia('(prefers-reduced-motion: reduce)').matches){rn=100;return grender()}rn=0;grender();tm2=setInterval(()=>{rn+=2;if(rn>=100){rn=100;stop()}grender()},120);return}
+ stop();rn=+b.dataset.v;grender()});
+$('grain').addEventListener('input',e=>{stop();rn=+e.target.value;grender()});
+const pick=e=>{const p=e.target.closest('.gd');if(p){sel=+p.dataset.i;info()}};
+gm.addEventListener('click',pick);gm.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pick(e)}});
+grender();
 }
 }
 </script>
